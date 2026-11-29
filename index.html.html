@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حسابات التشطيبات</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>#so{overflow-x:auto}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f5f1;--card:#fff;--tx:#1d2428;--mu:#6b747a;--ac:#0f6b5c;--ln:#e2e0d8;--bad:#c0392b;--ok:#1e8449;--wn:#fdebd0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14181a;--card:#1e2427;--tx:#e8ecee;--mu:#97a2a8;--ac:#3fb8a3;--ln:#2f383c;--bad:#ef7b6d;--ok:#58c27f;--wn:#3b2f1c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14181a;--card:#1e2427;--tx:#e8ecee;--mu:#97a2a8;--ac:#3fb8a3;--ln:#2f383c;--bad:#ef7b6d;--ok:#58c27f;--wn:#3b2f1c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",Tahoma,Arial,sans-serif;padding:12px;max-width:760px;margin-inline:auto}
+h1{font-size:19px;margin:4px 0 12px}h2{font-size:16px;margin:0 0 8px}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:10px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:12px;color:var(--mu);display:block}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:9px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;cursor:pointer}
+button.s{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+button.x{background:transparent;color:var(--bad);padding:2px 8px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--ln);white-space:nowrap}.tabs button.on{background:var(--ac);color:#fff}
+.k{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--ln)}.k:last-child{border:0}
+.k b{font-variant-numeric:tabular-nums}
+.warn{background:var(--wn);border:1px solid var(--bad);color:var(--tx);padding:10px;border-radius:10px;margin-bottom:10px}
+.bar{height:8px;background:var(--ln);border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ac)}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}th{color:var(--mu);font-weight:600}
+.mu{color:var(--mu);font-size:12px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+pre{white-space:pre-wrap;font:13px/1.7 inherit;margin:0}
+@media print{body>*:not(#pr){display:none!important}#pr{display:block!important;border:0}}
+#pr{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="pr" class="c"></div>
+<div id="ov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99;align-items:center;justify-content:center" onclick="this.style.display='none'"><img id="ovi" alt="" style="max-width:96%;max-height:96%"></div>
+<script>
+const CATS=["التأسيسات والتعديلات المعمارية (مباني/إسمنت/رمل/ونش)","تأسيس السباكة","تأسيس الكهرباء","تأسيس الشفاط","تأسيس التكييف","المحارة","الجبس بورد","السيراميك","الدهانات","الرخام","تشطيب السباكة","تشطيب الكهرباء","تركيب التكييفات","النجارة والتجاليد الخشبية","الديكورات","أعمال أخرى"];
+const UNITS=["مقطوعية","بالنقطة","بالمتر المسطح","بالمتر الطولي","بالعدد","بالحصان"];
+const TYPES=["مصنعية","فاتورة مشتريات","توريد وتركيب"];
+const SYS={cost:"كوست بلس (نسبة)",package:"نظام الباقة",fixed:"رقم ثابت",other:"أخرى (نسبة)"};
+let db={p:[]},cur=null,tab="sum";
+try{db=JSON.parse(localStorage.getItem("fa1"))||db}catch(e){}
+const norm=()=>db.p.forEach(p=>{p.exp=p.exp||[];p.pay=p.pay||[];p.ret=p.ret||[];p.ext=p.ext||[];p.sts=p.sts||[]});norm();
+db.p.forEach(p=>p.pay.forEach(x=>{if(x.k==="i")x.k="w"}));
+const save=()=>{try{localStorage.setItem("fa1",JSON.stringify(db));return true}catch(e){return false}};
+const $=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,9);
+const f=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const P=()=>db.p.find(x=>x.id===cur);
+const sum=a=>a.reduce((s,x)=>s+x,0);
+const sk=(a,k)=>sum(a.filter(x=>(x.k||"w")===k).map(x=>x.a));
+let ed=null,qx="",gl=[];
+const msg=t=>$("app").insertAdjacentHTML("afterbegin",`<div class="warn">${t}</div>`);
+const KL={w:"دفعة صرف الشغل",f:"دفعة نسبة الشركة"};
+const isPct=p=>p.sys==="cost"||p.sys==="other";
+function calc(p,exp,ret,ext){
+  const g=sum(exp.map(x=>x.t)),r=sum((ret||[]).map(x=>x.t)),x=sum((ext||[]).map(z=>z.cost)),xp=isPct(p)?0:sum((ext||[]).map(z=>z.price)),e=g+x-r,ct=p.contract+xp,fee=isPct(p)?e*p.pct/100:ct-e;
+  return{g,r,x,xp,e,fee,due:isPct(p)?e+fee:ct};
+}
+function ovHtml(){
+  if(!db.p.length)return"";
+  const o=db.p.reduce((o,p)=>{const c=calc(p,p.exp,p.ret,p.ext),W=sk(p.pay,"w");o.fee+=c.fee;o.F+=sk(p.pay,"f");if(W>0&&c.e/W*100>=(p.wp??80)||W-c.e<0)o.n++;return o},{fee:0,F:0,n:0});
+  return`<div class="c"><h2>ملخص كل المشاريع</h2><div class="k"><span>إجمالي نسبتك / ربحك</span><b>${f(o.fee)}</b></div><div class="k"><span>المستلم منها</span><b>${f(o.F)}</b></div><div class="k"><span>المتبقي لك</span><b>${f(o.fee-o.F)}</b></div><div class="k"><span>مشاريع تحتاج دفعة جديدة</span><b>${o.n}</b></div></div>`;
+}
+function render(){
+  const a=$("app");
+  if(!cur){
+    a.innerHTML=`<h1>حسابات التشطيبات</h1>`+ovHtml()+db.p.map(p=>{const c=calc(p,p.exp,p.ret,p.ext),r=sum(p.pay.map(x=>x.a)),W=sk(p.pay,"w"),al=W>0&&c.e/W*100>=(p.wp??80);return`<div class="c" onclick="cur='${p.id}';tab='sum';qx='';ed=null;render()"><div class="row"><b>${al?"⚠️ ":""}${esc(p.name)}</b><span class="mu">${SYS[p.sys]}</span></div><div class="mu">العميل: ${esc(p.client)}</div><div class="row"><span>المصروف: ${f(c.e)}</span><span>المستلم: ${f(r)}</span></div><div class="mu">المتبقي لك: ${f(c.fee-sk(p.pay,"f"))}</div></div>`}).join("")+`
+<div class="c"><h2>مشروع جديد</h2><div class="g">
+<div><label>اسم المشروع</label><input id="n"></div><div><label>اسم العميل</label><input id="cl"></div>
+<div><label>نظام التعامل</label><select id="sy">${Object.entries(SYS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></div>
+<div><label>نسبة الشركة % (كوست بلس)</label><input id="pc" type="number" inputmode="decimal" value="15"></div>
+<div><label>قيمة العقد (باقة / رقم ثابت)</label><input id="ct" type="number" inputmode="decimal"></div>
+<div><label>تنبيه عند صرف % من دفعة الشغل</label><input id="wn" type="number" inputmode="decimal" value="80"></div></div>
+<p><button onclick="addP()">إضافة المشروع</button></p></div>
+<div class="c"><h2>نسخة احتياطية</h2><div class="mu">البيانات محفوظة على هذا الجهاز فقط، فاحفظ نسخة بانتظام.</div><p><button onclick="bk()">حفظ نسخة (ملف)</button> <button class="s" onclick="bkc()">نسخ النص</button></p><label>استرجاع من ملف</label><input type="file" accept=".json,application/json" onchange="rs(this)"><label style="margin-top:8px">أو الصق نص النسخة</label><textarea id="rt2" rows="2"></textarea><p><button class="s" onclick="rsT()">استرجاع من النص</button></p></div>`;
+    return;
+  }
+  const p=P(),c=calc(p,p.exp,p.ret,p.ext),W=sk(p.pay,"w"),F=sk(p.pay,"f"),cash=W-c.e,wp=p.wp??80,sp=W?c.e/W*100:0,low=W>0&&sp>=wp;
+  const T=[["sum","الملخص"],["exp","المصروفات"],["ret","المرتجعات"],["ext","إضافي"],["pay","الدفعات"],["st","المستخلص"]];
+  let h=`<div class="row"><h1>${esc(p.name)}</h1><button class="s" onclick="cur=null;ed=null;render()">رجوع</button></div><div class="mu" style="margin-top:-8px;margin-bottom:8px">${esc(p.client)} · ${SYS[p.sys]}${isPct(p)?" · "+p.pct+"%":""}</div>`;
+  if(low||cash<0)h+=`<div class="warn">⚠️ ${cash<0?"المصروف تجاوز دفعات صرف الشغل":"تم صرف "+f(sp)+"% من دفعة الشغل"} (المتبقي ${f(cash)}). اطلب دفعة جديدة لتغطية الأعمال القادمة.</div>`;
+  h+=`<div class="tabs">${T.map(t=>`<button class="${tab===t[0]?"on":""}" onclick="tab='${t[0]}';ed=null;render()">${t[1]}</button>`).join("")}</div>`;
+  if(tab==="sum"){
+    const pct=W?Math.min(100,c.e/W*100):0,rem=c.fee-F,cl=c.due-W-F,G=grp(p),ty={};
+    p.exp.forEach(x=>ty[x.y]=(ty[x.y]||0)+x.t);
+    h+=`<div class="c"><h2>المصروفات ونسبتك</h2>
+<div class="k"><span>إجمالي المصروفات</span><b>${f(c.g)}</b></div>${c.x?`<div class="k"><span>أعمال إضافية (تكلفة)</span><b>${f(c.x)}</b></div>`:""}${c.r?`<div class="k"><span>المرتجعات (داخلة)</span><b>${f(c.r)}</b></div>`:""}${c.r||c.x?`<div class="k"><span>صافي المصروفات</span><b>${f(c.e)}</b></div>`:""}
+<div class="k"><span>${isPct(p)?"نسبتك ("+p.pct+"%) على "+(c.r?"صافي ":"")+"المصروفات":"ربحك (العقد − المصروفات)"}</span><b style="color:${c.fee<0?"var(--bad)":"var(--ok)"}">${f(c.fee)}</b></div>
+${isPct(p)?"":`<div class="k"><span>${c.xp?"قيمة العقد (شامل الإضافي)":"قيمة العقد"}</span><b>${f(c.due)}</b></div>`}</div>
+<div class="c"><h2>دفعات صرف الشغل</h2>
+<div class="k"><span>دفعات صرف الشغل المستلمة</span><b>${f(W)}</b></div>
+<div class="k"><span>${c.r?"صافي المصروف":"إجمالي المصروف"}</span><b>${f(c.e)}</b></div>
+<div class="k"><span>المتبقي للصرف</span><b style="color:${cash<0?"var(--bad)":"var(--ok)"}">${f(cash)}</b></div>
+<div class="bar"><i style="width:${pct}%"></i></div><div class="mu">تم صرف ${f(pct)}% من دفعات الشغل</div></div>
+<div class="c"><h2>دفعات نسبتك</h2>
+<div class="k"><span>نسبتك المستحقة</span><b>${f(c.fee)}</b></div>
+<div class="k"><span>المستلم من نسبتك</span><b>${f(F)}</b></div>
+<div class="k"><span>المتبقي لك</span><b style="color:${rem<0?"var(--bad)":"var(--ok)"}">${f(rem)}</b></div></div>
+<div class="c"><div class="k"><span>${cl>=0?"باقي مستحق على العميل":"زيادة مدفوعة من العميل"}</span><b>${f(Math.abs(cl))}</b></div></div>
+<div class="c sc"><h2>تحليل البنود</h2><table><tr><th>البند</th><th>المصروف</th><th>% من الإجمالي</th>${isPct(p)?"<th>نسبتك</th>":""}</tr>${G.map(g=>{const t=sum(g.i.map(x=>x.t));return`<tr><td>${esc(g.c)}</td><td>${f(t)}</td><td>${c.g+c.x?f(t/(c.g+c.x)*100):0}%</td>${isPct(p)?"<td>"+f(c.g+c.x?t/(c.g+c.x)*c.fee:0)+"</td>":""}</tr>`}).join("")+(c.x?`<tr><td>أعمال إضافية خارج العقد</td><td>${f(c.x)}</td><td>${f(c.x/(c.g+c.x)*100)}%</td>${isPct(p)?"<td>"+f(c.x/(c.g+c.x)*c.fee)+"</td>":""}</tr>`:"")||"<tr><td>لا توجد مصروفات</td></tr>"}</table>
+<h2 style="margin-top:12px">التحليل حسب النوع</h2><table>${Object.entries(ty).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${f(v)}</td><td>${c.g+c.x?f(v/(c.g+c.x)*100):0}%</td></tr>`).join("")}</table></div>
+<div class="c"><h2>إعدادات</h2><div class="g"><div><label>نسبة الشركة %</label><input type="number" value="${p.pct}" onchange="P().pct=+this.value;save();render()"></div>
+<div><label>قيمة العقد</label><input type="number" value="${p.contract}" onchange="P().contract=+this.value;save();render()"></div>
+<div><label>تنبيه عند صرف % من دفعة الشغل</label><input type="number" value="${wp}" onchange="P().wp=+this.value;save();render()"></div></div>
+<p><button class="s" id="dp" onclick="delP(this)">حذف المشروع</button></p></div>`;
+  }
+  if(tab==="exp"){
+    h+=`<div class="c"><h2>إضافة مصروف</h2><div class="g">
+<div><label>التاريخ</label><input id="d" type="date" value="${today()}"></div>
+<div><label>البند (اكتب بندًا جديدًا إن لزم)</label><input id="ca" list="cl" placeholder="اختر البند"></div>
+<div><label>النوع (اختر أو اكتب)</label><input id="ty" list="tl" placeholder="مصنعية / فاتورة مشتريات…"></div>
+<div><label>طريقة التسعير (اختر أو اكتب)</label><input id="un" list="ul" placeholder="مقطوعية / بالمتر…"></div>
+<div><label>الكمية (متر / نقط / حصان)</label><input id="q" type="number" inputmode="decimal" value="1" oninput="tt()"></div>
+<div><label>سعر الوحدة / المبلغ</label><input id="pr2" type="number" inputmode="decimal" oninput="tt()"></div></div>
+<label style="margin-top:8px">المواصفات / ملاحظات (مثال: 1.5 حصان)</label><input id="no"><label style="margin-top:8px">صورة الفاتورة (اختياري)</label><input id="eim" type="file" accept="image/*">
+<datalist id="cl">${[...new Set([...CATS,...p.exp.map(x=>x.c)])].map(x=>`<option value="${esc(x)}">`).join("")}</datalist><datalist id="tl">${[...new Set([...TYPES,...p.exp.map(x=>x.y)])].map(x=>`<option value="${esc(x)}">`).join("")}</datalist><datalist id="ul">${[...new Set([...UNITS,...p.exp.map(x=>x.u)])].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+<div class="row" style="margin-top:8px"><b id="tot">الإجمالي: 0</b><button id="be" onclick="addE()">إضافة</button></div></div>
+<div class="c"><input placeholder="🔍 بحث في المصروفات (بند / بيان / نوع)" value="${esc(qx)}" oninput="qx=this.value;$('el').innerHTML=grpHtml(P())"></div><div id="el">${grpHtml(p)}</div>`;
+  }
+  if(tab==="ret"){
+    const rl=p.ret||[];
+    h+=`<div class="c"><h2>مرتجع جديد</h2><div class="g">
+<div><label>التاريخ</label><input id="rd" type="date" value="${today()}"></div>
+<div><label>البند (اختياري)</label><input id="rc" list="rcl"></div>
+<div><label>الصنف / البيان</label><input id="rn"></div>
+<div><label>المورد / ملاحظة</label><input id="rs"></div>
+<div><label>الكمية</label><input id="rq" type="number" inputmode="decimal" value="1" oninput="rcalc()"></div>
+<div><label>سعر الوحدة</label><input id="rp" type="number" inputmode="decimal" oninput="rcalc()"></div></div>
+<label style="margin-top:8px">صورة إيصال المرتجع (اختياري)</label><input id="rim" type="file" accept="image/*">
+<datalist id="rcl">${[...new Set([...CATS,...p.exp.map(x=>x.c)])].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+<div class="row" style="margin-top:8px"><b id="rtot">الإجمالي: 0</b><button id="br" onclick="addR()">تسجيل المرتجع</button></div></div>
+<div class="c sc"><div class="row"><h2>المرتجعات</h2><b>إجمالي المرتجعات: ${f(sum(rl.map(x=>x.t)))}</b></div><table><tr><th>التاريخ</th><th>الصنف / البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr>${rl.slice().sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<tr><td>${x.d}</td><td>${esc(x.n)}<div class="mu">${esc(x.c)} ${esc(x.s)}</div>${x.im?`<img src="${x.im}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px" onclick="view('${x.id}')">`:""}</td><td>${x.q}</td><td>${f(x.pr)}</td><td><b>${f(x.t)}</b></td><td><button class="x" onclick="edit('ret','${x.id}')">✎</button><button class="x" onclick="del('ret','${x.id}')">✕</button></td></tr>`).join("")||"<tr><td>لا توجد مرتجعات</td></tr>"}</table></div>`;
+  }
+  if(tab==="ext"){
+    h+=`<div class="c"><h2>عمل إضافي خارج العقد</h2><div class="mu">${isPct(p)?"في الكوست بلس يُحسب الإضافي مصروفًا عاديًا وتُحسب نسبتك عليه.":"تُحسب تكلفته ضمن المصروفات، وسعره على العميل يُضاف لقيمة العقد."}</div><div class="g" style="margin-top:8px">
+<div><label>التاريخ</label><input id="xd" type="date" value="${today()}"></div><div><label>البيان</label><input id="xn"></div>
+<div><label>التكلفة علينا</label><input id="xc" type="number" inputmode="decimal"></div>${isPct(p)?"":'<div><label>السعر على العميل</label><input id="xp" type="number" inputmode="decimal"></div>'}</div>
+<p><button id="bx" onclick="addX()">إضافة</button></p></div>
+<div class="c sc"><div class="row"><h2>الأعمال الإضافية</h2><b>تكلفة: ${f(c.x)}${isPct(p)?"":" · على العميل: "+f(c.xp)}</b></div><table><tr><th>التاريخ</th><th>البيان</th><th>التكلفة</th>${isPct(p)?"":"<th>السعر</th>"}<th></th></tr>${p.ext.map(x=>`<tr><td>${x.d}</td><td>${esc(x.n)}</td><td>${f(x.cost)}</td>${isPct(p)?"":"<td>"+f(x.price)+"</td>"}<td><button class="x" onclick="edit('ext','${x.id}')">✎</button><button class="x" onclick="del('ext','${x.id}')">✕</button></td></tr>`).join("")||"<tr><td>لا توجد أعمال إضافية</td></tr>"}</table></div>`;
+  }
+  if(tab==="pay"){
+    h+=`<div class="c"><h2>دفعة من العميل</h2><div class="g"><div><label>التاريخ</label><input id="pd" type="date" value="${today()}"></div><div><label>المبلغ</label><input id="pa" type="number" inputmode="decimal"></div><div><label>نوع الدفعة</label><select id="pk"><option value="w">دفعة صرف الشغل</option><option value="f">دفعة نسبة الشركة</option></select></div></div>
+<label style="margin-top:8px">ملاحظة</label><input id="pn"><p><button id="bp" onclick="addPay()">تسجيل الدفعة</button></p></div>
+<div class="c">${p.pay.slice().reverse().map(x=>`<div class="k"><span>${x.d} · ${KL[x.k||"w"]} <span class="mu">${esc(x.n)}</span></span><span>${x.im?`<img src="${x.im}" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline:6px" onclick="view('${x.id}')">`:""}<b>${f(x.a)}</b><button class="x" onclick="edit('pay','${x.id}')">✎</button><button class="x" onclick="del('pay','${x.id}')">✕</button></span></div>`).join("")||'<span class="mu">لا توجد دفعات</span>'}</div>`;
+  }
+  if(tab==="st"){
+    h+=`<div class="c"><h2>كشف حساب العميل</h2><label>اسم الشركة (يظهر أعلى الكشف)</label><input value="${esc(db.co??"شركة بنيان للمقاولات العامة")}" onchange="db.co=this.value;save()" style="margin-bottom:8px"><div class="g"><div><label>من</label><input id="f1" type="date" value="${p.f1||""}"></div><div><label>إلى</label><input id="f2" type="date" value="${p.f2||today()}"></div></div>
+<p><button onclick="stmt()">إنشاء الكشف</button></p></div>${p.sts.length?`<div class="c"><h2>المستخلصات المحفوظة</h2>${p.sts.slice().reverse().map(x=>`<div class="k"><span>مستخلص رقم ${x.no} <span class="mu">${x.f1||"البداية"} → ${x.f2}</span></span><span><button class="s" onclick="openSt('${x.id}')">فتح</button><button class="x" onclick="del('sts','${x.id}')">✕</button></span></div>`).join("")}</div>`:""}<div class="c" id="so" style="display:none"></div>`;
+  }
+  a.innerHTML=h;
+  if(tab==="exp")tt();if(ed)fillEd();
+}
+function addP(){
+  const n=$("n").value.trim();if(!n)return;
+  db.p.push({id:uid(),name:n,client:$("cl").value.trim(),sys:$("sy").value,pct:+$("pc").value||0,contract:+$("ct").value||0,wp:+$("wn").value||80,exp:[],pay:[],ret:[],ext:[],sts:[]});
+  save();render();
+}
+function delP(b){if(b.dataset.s){db.p=db.p.filter(x=>x.id!==cur);cur=null;save();render()}else{b.dataset.s=1;b.textContent="اضغط مرة أخرى للتأكيد"}}
+function tt(){const t=(+$("q").value||0)*(+$("pr2").value||0);$("tot").textContent="الإجمالي: "+f(t)}
+async function addE(){
+  const q=+$("q").value||0,pr=+$("pr2").value||0,c=$("ca").value.trim();if(!c||!pr)return;
+  const im=await shrink($("eim").files[0]);
+  put("exp",{d:$("d").value,c,y:$("ty").value.trim()||"مصنعية",u:$("un").value.trim()||"مقطوعية",q,pr,t:q*pr,n:$("no").value.trim()},im,"المصروف");
+}
+function put(k,o,im,lb){
+  const p=P(),L=p[k],old=ed&&ed.k===k?L.find(x=>x.id===ed.id):null,bak=JSON.stringify(L);
+  if(old)Object.assign(old,o,im?{im}:{});else L.push({id:uid(),...o,im});
+  const ok=save();if(!ok)p[k]=JSON.parse(bak);ed=null;render();
+  if(!ok)msg("مساحة التخزين ممتلئة، ولم يُحفظ "+lb+". جرّب بدون صورة أو احذف صورًا قديمة.");
+}
+function edit(k,id){ed={k,id};render();window.scrollTo(0,0)}
+function fillEd(){
+  const p=P(),x=(p[ed.k]||[]).find(y=>y.id===ed.id);if(!x){ed=null;return}
+  const v=(i,z)=>{const e=$(i);if(e)e.value=z??""},bt=(i)=>{const e=$(i);if(e)e.textContent="حفظ التعديل"};
+  if(ed.k==="exp"){v("d",x.d);v("ca",x.c);v("ty",x.y);v("un",x.u);v("q",x.q);v("pr2",x.pr);v("no",x.n);tt();bt("be")}
+  if(ed.k==="pay"){v("pd",x.d);v("pa",x.a);v("pk",x.k||"w");v("pn",x.n);bt("bp")}
+  if(ed.k==="ret"){v("rd",x.d);v("rc",x.c);v("rn",x.n);v("rs",x.s);v("rq",x.q);v("rp",x.pr);rcalc();bt("br")}
+  if(ed.k==="ext"){v("xd",x.d);v("xn",x.n);v("xc",x.cost);v("xp",x.price);bt("bx")}
+}
+function addX(){const n=$("xn").value.trim(),cost=+$("xc").value||0,e=$("xp"),price=e?+e.value||0:0;if(!n||(!cost&&!price))return;put("ext",{d:$("xd").value,n,cost,price},"","العمل الإضافي")}
+const js=()=>JSON.stringify(db);
+async function bk(){let d=null;try{d=await claude.use("downloads")}catch(e){}if(d){try{await d.save({filename:"backup-"+today()+".json",data:js()})}catch(e){}}else bkc()}
+function bkc(){try{navigator.clipboard.writeText(js());msg("تم نسخ النسخة الاحتياطية")}catch(e){msg("تعذّر النسخ")}}
+function imp(t){try{const n=JSON.parse(t);if(!n.p||!Array.isArray(n.p))throw 0;n.p.forEach(p=>{const i=db.p.findIndex(x=>x.id===p.id);if(i<0)db.p.push(p);else db.p[i]=p});if(n.co)db.co=n.co;norm();save();render();msg("تم الاسترجاع")}catch(e){msg("النسخة غير صالحة")}}
+function rs(i){const z=i.files[0];if(!z)return;const r=new FileReader();r.onload=()=>imp(r.result);r.readAsText(z)}
+function rsT(){imp($("rt2").value)}
+function shrink(file){return new Promise(ok=>{if(!file)return ok("");const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=()=>ok("");i.src=r.result};r.onerror=()=>ok("");r.readAsDataURL(file)})}
+function addPay(){const a=+$("pa").value;if(!a)return;put("pay",{d:$("pd").value,a,k:$("pk").value,n:$("pn").value.trim()},"","الدفعة")}
+function rcalc(){$("rtot").textContent="الإجمالي: "+f((+$("rq").value||0)*(+$("rp").value||0))}
+async function addR(){const q=+$("rq").value||0,pr=+$("rp").value||0,n=$("rn").value.trim();if(!n||!pr)return;const im=await shrink($("rim").files[0]);put("ret",{d:$("rd").value,c:$("rc").value.trim(),n,s:$("rs").value.trim(),q,pr,t:q*pr},im,"المرتجع")}
+function view(id){const x=P().pay.find(y=>y.id===id)||P().exp.find(y=>y.id===id)||(P().ret||[]).find(y=>y.id===id);if(!x)return;$("ovi").src=x.im;$("ov").style.display="flex"}
+function del(k,id){ed=null;const p=P();p[k]=p[k].filter(x=>x.id!==id);save();render()}
+const ti=y=>{const i=TYPES.indexOf(y);return i<0?9:i};
+function grp(p){
+  const o=[...new Set([...CATS,...p.exp.map(x=>x.c)])];
+  return o.filter(c=>p.exp.some(x=>x.c===c)).map(c=>({c,i:p.exp.filter(x=>x.c===c).sort((a,b)=>ti(a.y)-ti(b.y)||a.d.localeCompare(b.d))}));
+}
+function grpHtml(p){
+  gl=grp({exp:p.exp.filter(x=>!qx||[x.c,x.y,x.u,x.n,x.d].join(" ").includes(qx))});return gl.map((g,k)=>`<div class="c sc"><div class="row"><b>${esc(g.c)}</b><span><b>${f(sum(g.i.map(x=>x.t)))}</b> <button class="s" onclick="pick(${k})">+ إضافة</button></span></div><table><tr><th>النوع</th><th>التاريخ</th><th>التفاصيل</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr>${g.i.map(x=>`<tr><td>${x.y}</td><td>${x.d}</td><td>${esc(x.u)} ${esc(x.n)}${x.im?`<img src="${x.im}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-inline:6px" onclick="view('${x.id}')">`:""}</td><td>${x.q}</td><td>${f(x.pr)}</td><td><b>${f(x.t)}</b></td><td><button class="x" onclick="edit('exp','${x.id}')">✎</button><button class="x" onclick="del('exp','${x.id}')">✕</button></td></tr>`).join("")}</table></div>`).join("")||'<div class="c mu">لا توجد مصروفات بعد</div>';
+}
+function pick(k){const e=$("ca");e.value=gl[k].c;e.scrollIntoView({block:"center"});$("pr2").focus()}
+function sheet(no){
+  const p=P(),a=$("f1").value,b=$("f2").value,ok=x=>(!a||x.d>=a)&&(!b||x.d<=b);
+  const ex=p.exp.filter(ok),rts=(p.ret||[]).filter(ok),exs=p.ext.filter(ok),py=p.pay.filter(ok),c=calc(p,ex,rts,exs),al=calc(p,p.exp,p.ret,p.ext),W=sk(p.pay,"w"),F=sk(p.pay,"f"),pw=sk(py,"w"),pf=sk(py,"f");
+  const R=(k,v,bd)=>`<tr${bd?' style="font-weight:700;background:#f2f2f2"':''}><td>${k}</td><td style="text-align:left">${v}</td></tr>`;
+  const G=grp({exp:ex}).map(g=>`<div style="display:flex;justify-content:space-between;background:#e3eeea;padding:5px 8px;margin-top:12px;font-weight:700"><span>${esc(g.c)}</span><span>${f(sum(g.i.map(x=>x.t)))}</span></div><table><tr style="font-weight:700;background:#f2f2f2"><td>النوع</td><td>التاريخ</td><td>التفاصيل</td><td>الكمية</td><td>السعر</td><td>الإجمالي</td></tr>${g.i.map(x=>`<tr><td>${x.y}</td><td>${x.d}</td><td>${esc(x.u)} ${esc(x.n)}</td><td>${x.q}</td><td>${f(x.pr)}</td><td><b>${f(x.t)}</b></td></tr>`).join("")}</table>`).join("")||"<p>لا توجد مصروفات في هذه الفترة</p>";
+  let S=R("إجمالي مصروفات الفترة",f(c.g))+(c.x&&isPct(p)?R("أعمال إضافية خارج العقد",f(c.x)):"")+(c.r?R("مرتجعات الفترة",f(c.r)):"")+(c.r||c.x&&isPct(p)?R("صافي مصروفات الفترة",f(c.e),1):"");
+  if(isPct(p))S+=R(`نسبة الشركة (${p.pct}%)`,f(c.fee))+R("إجمالي مستحق الفترة",f(c.due),1);
+  S+=R("دفعات صرف الشغل في الفترة",f(pw))+R("دفعات نسبة الشركة في الفترة",f(pf));
+  let T="";
+  if(isPct(p))T=R("إجمالي المصروفات حتى تاريخه",f(al.g))+(al.x?R("أعمال إضافية خارج العقد",f(al.x)):"")+(al.r?R("إجمالي المرتجعات",f(al.r)):"")+(al.r||al.x?R("صافي المصروفات",f(al.e)):"")+R("إجمالي نسبة الشركة",f(al.fee))+R("إجمالي المستحق",f(al.due))+R("دفعات صرف الشغل المستلمة",f(W))+R("رصيد دفعات الصرف المتبقي",f(W-al.e),1)+R("دفعات النسبة المستلمة",f(F))+R("المتبقي من النسبة",f(al.fee-F),1)+R(W+F>=al.due?"زيادة مدفوعة":"باقي مستحق على العميل",f(Math.abs(al.due-W-F)),1);
+  else T=R("قيمة العقد",f(p.contract))+(al.xp?R("أعمال إضافية خارج العقد",f(al.xp))+R("إجمالي قيمة العقد",f(al.due)):"")+R("إجمالي المنصرف حتى تاريخه",f(al.g+al.x))+(al.r?R("إجمالي المرتجعات",f(al.r))+R("صافي المنصرف",f(al.e)):"")+R("إجمالي الدفعات المستلمة",f(W+F))+R("المتبقي من قيمة العقد",f(al.due-W-F),1);
+  const XT=exs.length?`<div style="font-weight:700;margin-top:12px">أعمال إضافية خارج العقد</div><table><tr style="font-weight:700;background:#f2f2f2"><td>التاريخ</td><td>البيان</td><td style="text-align:left">${isPct(p)?"التكلفة":"السعر"}</td></tr>${exs.map(x=>`<tr><td>${x.d}</td><td>${esc(x.n)}</td><td style="text-align:left">${f(isPct(p)?x.cost:x.price)}</td></tr>`).join("")}</table>`:"";
+  const RT=rts.length?`<div style="font-weight:700;margin-top:12px">المرتجعات</div><table><tr style="font-weight:700;background:#f2f2f2"><td>التاريخ</td><td>الصنف / البيان</td><td>الكمية</td><td>السعر</td><td>الإجمالي</td></tr>${rts.map(x=>`<tr><td>${x.d}</td><td>${esc(x.n)} ${esc(x.s)}</td><td>${x.q}</td><td>${f(x.pr)}</td><td><b>${f(x.t)}</b></td></tr>`).join("")}</table>`:"";
+  const PY=py.length?`<div style="font-weight:700;margin-top:12px">دفعات الفترة</div><table><tr style="font-weight:700;background:#f2f2f2"><td>التاريخ</td><td>نوع الدفعة / ملاحظة</td><td style="text-align:left">المبلغ</td></tr>${py.map(x=>`<tr><td>${x.d}</td><td>${KL[x.k||"w"]} ${esc(x.n)}</td><td style="text-align:left">${f(x.a)}</td></tr>`).join("")}</table>`:"";
+  return`<div id="sh" data-no="${no||""}" dir="rtl" style="background:#fff;color:#111;padding:26px;width:700px;font:14px/1.6 Tahoma,Arial,sans-serif;text-align:right"><style>#sh table{width:100%;border-collapse:collapse;font-size:13px}#sh td{border-bottom:1px solid #ddd;color:#111;white-space:normal;padding:5px 4px}</style>
+<div style="text-align:center;border-bottom:3px solid #0f6b5c;padding-bottom:10px;margin-bottom:10px"><div style="font-size:18px;font-weight:700">${esc(db.co??"شركة بنيان للمقاولات العامة")}</div><div style="font-size:20px;font-weight:700;margin-top:4px">كشف حساب${no?" رقم "+no:""}</div><div>المشروع: ${esc(p.name)} — العميل: ${esc(p.client)}</div><div>الفترة: ${a||"البداية"} إلى ${b||today()}</div></div>
+<div style="font-weight:700">المصروفات حسب البند</div>${G}${XT}${RT}${PY}
+<div style="font-weight:700;margin-top:16px">ملخص الفترة</div><table>${S}</table>
+<div style="font-weight:700;margin-top:16px">الموقف التراكمي</div><table>${T}</table></div>`;
+}
+const nxt=p=>Math.max(0,...p.sts.map(x=>x.no))+1;
+function stmt(){
+  const p=P();p.f1=$("f1").value;p.f2=$("f2").value;save();
+  const no=nxt(p),o=$("so");o.style.display="block";
+  o.innerHTML=sheet(no)+`<p><button onclick="saveSt()">حفظ كمستخلص رقم ${no}</button> <button onclick="pdf(this)">حفظ PDF</button> <button class="s" onclick="pp()">طباعة</button></p>`;
+}
+function saveSt(){
+  const p=P(),to=$("f2").value||today(),no=nxt(p);
+  p.sts.push({id:uid(),no,d:today(),f1:$("f1").value,f2:to,h:$("sh").outerHTML});
+  const t=new Date(to+"T00:00:00");t.setDate(t.getDate()+1);
+  p.f1=[t.getFullYear(),String(t.getMonth()+1).padStart(2,"0"),String(t.getDate()).padStart(2,"0")].join("-");p.f2="";
+  if(!save()){p.sts.pop();render();msg("مساحة التخزين ممتلئة");return}
+  render();
+}
+function openSt(id){const x=P().sts.find(y=>y.id===id);if(!x)return;const o=$("so");o.style.display="block";o.innerHTML=x.h+'<p><button onclick="pdf(this)">حفظ PDF</button> <button class="s" onclick="pp()">طباعة</button></p>';o.scrollIntoView()}
+async function pdf(b){
+  const t=b.textContent;b.textContent="جارٍ الإنشاء…";
+  try{
+    const cv=await html2canvas($("sh"),{scale:2,backgroundColor:"#fff"});
+    const d=new jspdf.jsPDF("p","pt","a4"),W=d.internal.pageSize.getWidth(),H=d.internal.pageSize.getHeight(),ph=Math.floor(cv.width*H/W);
+    for(let o=0;o<cv.height;o+=ph){const s=document.createElement("canvas");s.width=cv.width;s.height=Math.min(ph,cv.height-o);s.getContext("2d").drawImage(cv,0,o,cv.width,s.height,0,0,cv.width,s.height);if(o)d.addPage();d.addImage(s.toDataURL("image/jpeg",.92),"JPEG",0,0,W,s.height*W/cv.width)}
+    let dl=null;try{dl=await claude.use("downloads")}catch(e){}
+    if(dl)await dl.save({filename:"statement-"+($("sh").dataset.no||today())+".pdf",data:d.output("arraybuffer")});else pp();
+  }catch(e){}
+  b.textContent=t;
+}
+function pp(){$("pr").innerHTML=$("sh").outerHTML;window.print()}
+render();
+</script>
+</body>
+</html>
